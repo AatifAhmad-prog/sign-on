@@ -51,6 +51,24 @@ function cameraError(error: unknown): string {
   return error instanceof Error ? error.message : 'Could not start the camera. Please try again.';
 }
 
+// MediaPipe's CPU delegate writes this informational startup line through
+// console.error in some browsers. Next.js treats it as an application failure
+// and opens its error overlay, even though hand tracking continues normally.
+function runWithoutTfliteInfo<T>(operation: () => T): T {
+  const originalError = console.error;
+  console.error = (...args: unknown[]) => {
+    const isCpuDelegateInfo = args.some(value =>
+      typeof value === 'string' && value.includes('Created TensorFlow Lite XNNPACK delegate for CPU'),
+    );
+    if (!isCpuDelegateInfo) originalError(...args);
+  };
+  try {
+    return operation();
+  } finally {
+    console.error = originalError;
+  }
+}
+
 export default function WebcamPanel({ onSign }: { onSign: (word: string) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -135,7 +153,8 @@ export default function WebcamPanel({ onSign }: { onSign: (word: string) => void
         stage = 'processing';
 
         function processFrame() {
-          if (cancelled || !handTracker || !canvas || !context || !video) return;
+          const tracker = handTracker;
+          if (cancelled || !tracker || !canvas || !context || !video) return;
           if (video.readyState >= 2 && video.currentTime !== previousVideoTime) {
             previousVideoTime = video.currentTime;
             if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
@@ -145,7 +164,7 @@ export default function WebcamPanel({ onSign }: { onSign: (word: string) => void
             context.clearRect(0, 0, canvas.width, canvas.height);
             let result;
             try {
-              result = handTracker.detectForVideo(video, performance.now());
+              result = runWithoutTfliteInfo(() => tracker.detectForVideo(video, performance.now()));
             } catch (cause) {
               setError(`Hand tracking stopped: ${cameraError(cause)}`);
               return;
