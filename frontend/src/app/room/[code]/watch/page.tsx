@@ -152,6 +152,12 @@ function StudentClassroom({ code }: { code: string }) {
           </span>
         </header>
 
+        <section className="student-classroom-banner">
+          <span className="student-banner-icon"><Hand size={23} /></span>
+          <div><span className="room-kicker">STUDENT DESK</span><strong>Settle in. Your captions and classroom tools are ready.</strong></div>
+          <span className="student-banner-status"><span /> Live classroom</span>
+        </section>
+
         {/* Classroom details */}
         <div className="watch-title">
           <div>
